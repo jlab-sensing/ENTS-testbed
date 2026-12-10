@@ -78,6 +78,10 @@ jobs:
   tests:
     name: tests
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      code-quality: write
+      pull-requests: read
     services:
       rabbitmq:
         image: rabbitmq:4-management-alpine
@@ -93,6 +97,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Set up uv
         uses: astral-sh/setup-uv@v5
@@ -110,6 +116,13 @@ jobs:
           --cov-report=xml:coverage.xml
           --cov-report=html:htmlcov
           --junitxml=junit.xml
+
+      - name: Upload code coverage report
+        uses: actions/upload-code-coverage@v1
+        with:
+          file: coverage.xml
+          language: Python
+          label: code-coverage/pytest
 
       - name: Publish coverage summary
         if: always()
