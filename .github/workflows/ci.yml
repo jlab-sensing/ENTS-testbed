@@ -22,7 +22,7 @@ env:
 
 jobs:
   lint:
-    name: Lint & Format
+    name: lint
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -36,14 +36,29 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked --all-extras --group dev
 
-      - name: Check Ruff lint
+      - name: Run Ruff linter
         run: CI=true ./scripts/lint.sh
+
+  format:
+    name: format
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked --all-extras --group dev
 
       - name: Check Ruff formatting
         run: CI=true ./scripts/format.sh
 
-  static-analysis:
-    name: Static Analysis (ty)
+  static:
+    name: static
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -60,8 +75,8 @@ jobs:
       - name: Run ty type checks
         run: ./scripts/static_analysis.sh
 
-  test:
-    name: Tests & Coverage
+  tests:
+    name: tests
     runs-on: ubuntu-latest
     services:
       rabbitmq:
@@ -114,8 +129,32 @@ jobs:
             htmlcov/
             junit.xml
 
-  build-artifacts:
-    name: Build Package & Docs Artifacts
+  package-build:
+    name: package build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked --all-extras --group dev
+
+      - name: Build Python wheel and sdist
+        run: uv build
+
+      - name: Upload Python distribution artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-package-dist
+          path: dist/
+
+  docs-generation:
+    name: docs generation
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -129,17 +168,8 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked --all-extras --group dev --group docs
 
-      - name: Build Python wheel and sdist
-        run: uv build
-
       - name: Build Sphinx documentation
         run: CI=true ./scripts/docs.sh
-
-      - name: Upload Python distribution artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: python-package-dist
-          path: dist/
 
       - name: Upload Sphinx HTML documentation
         uses: actions/upload-artifact@v4
@@ -147,21 +177,19 @@ jobs:
           name: sphinx-docs-html
           path: docs/build/html/
 
-  docker:
-    name: Docker (${{ matrix.component }})
-    needs: [lint, static-analysis, test, build-artifacts]
+  docker-server:
+    name: docker (server)
+    needs:
+      - lint
+      - format
+      - static
+      - tests
+      - package-build
+      - docs-generation
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - component: server
-            dockerfile: docker/server.Dockerfile
-          - component: client
-            dockerfile: docker/client.Dockerfile
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -181,7 +209,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ env.REGISTRY }}/${{ github.repository }}-${{ matrix.component }}
+          images: ${{ env.REGISTRY }}/${{ github.repository }}-server
           tags: |
             type=ref,event=branch
             type=ref,event=pr
@@ -190,13 +218,65 @@ jobs:
             type=sha
             type=raw,value=latest,enable={{is_default_branch}}
 
-      - name: Build and push Docker image
+      - name: Build and push server Docker image
         uses: docker/build-push-action@v6
         with:
           context: .
-          dockerfile: ${{ matrix.dockerfile }}
+          file: docker/server.Dockerfile
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=${{ matrix.component }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.component }}
+          cache-from: type=gha,scope=server
+          cache-to: type=gha,mode=max,scope=server
+
+  docker-client:
+    name: docker (client)
+    needs:
+      - lint
+      - format
+      - static
+      - tests
+      - package-build
+      - docs-generation
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository }}-client
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build and push client Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/client.Dockerfile
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=client
+          cache-to: type=gha,mode=max,scope=client
