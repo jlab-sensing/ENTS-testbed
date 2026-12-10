@@ -1,0 +1,57 @@
+services:
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    restart: unless-stopped
+    ports:
+      - "${ENTS_TESTBED_RABBITMQ_PORT:-5672}:5672"
+    environment:
+      RABBITMQ_DEFAULT_USER: "${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER}"
+      RABBITMQ_DEFAULT_PASS: "${RABBITMQ_DEFAULT_PASS:?Set RABBITMQ_DEFAULT_PASS}"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  server:
+    image: ghcr.io/jlab-sensing/ents-testbed-server:${ENTS_TESTBED_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    ports:
+      - "${ENTS_TESTBED_SERVER_PORT:-8000}:8000"
+    environment:
+      ENTS_TESTBED_SERVER_HOST: "0.0.0.0"
+      ENTS_TESTBED_SERVER_PORT: "8000"
+      ENTS_TESTBED_RABBITMQ_URL: "${ENTS_TESTBED_RABBITMQ_URL:?Set ENTS_TESTBED_RABBITMQ_URL}"
+      ENTS_TESTBED_DEFAULT_TIMEOUT_SECONDS: "${ENTS_TESTBED_DEFAULT_TIMEOUT_SECONDS:-5.0}"
+      ENTS_TESTBED_API_TOKEN: "${ENTS_TESTBED_API_TOKEN:-}"
+      ENTS_TESTBED_LOG_LEVEL: "${ENTS_TESTBED_LOG_LEVEL:-INFO}"
+
+  client:
+    image: ghcr.io/jlab-sensing/ents-testbed-client:${ENTS_TESTBED_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      ENTS_TESTBED_RABBITMQ_URL: "${ENTS_TESTBED_RABBITMQ_URL:?Set ENTS_TESTBED_RABBITMQ_URL}"
+      ENTS_TESTBED_CLIENT_ID: "${ENTS_TESTBED_CLIENT_ID:-ents-bench-01}"
+      ENTS_TESTBED_HARDWARE_VERSION: "${ENTS_TESTBED_HARDWARE_VERSION:-3.0.0}"
+      ENTS_TESTBED_STM32_PORT: "${ENTS_TESTBED_STM32_PORT:-/dev/ents-stm32}"
+      ENTS_TESTBED_ESP32_PORT: "${ENTS_TESTBED_ESP32_PORT:-/dev/ents-esp32}"
+      ENTS_TESTBED_LOG_LEVEL: "${ENTS_TESTBED_LOG_LEVEL:-INFO}"
+    device_cgroup_rules:
+      - "c 166:* rmw"
+      - "c 188:* rmw"
+      - "c 189:* rmw"
+    volumes:
+      - /dev:/dev
+      - ./config:/app/config:ro
+
+volumes:
+  rabbitmq-data:
