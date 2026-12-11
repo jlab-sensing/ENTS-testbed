@@ -128,7 +128,7 @@ jobs:
 
       - name: Upload coverage and test reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-report
           path: |
@@ -155,7 +155,7 @@ jobs:
         run: uv build
 
       - name: Upload Python distribution artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: python-package-dist
           path: dist/
@@ -179,7 +179,7 @@ jobs:
         run: CI=true ./scripts/docs.sh
 
       - name: Upload Sphinx HTML documentation
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sphinx-docs-html
           path: docs/build/html/
