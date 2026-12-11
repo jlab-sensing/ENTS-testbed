@@ -1,0 +1,30 @@
+# Example ENTS Testbed Client configuration.
+# Copy to config/client.yaml (or mount into /app/config/client.yaml in Docker)
+# and set hardware_version + serial ports (recommended: udev symlinks).
+
+rabbitmq_url: "amqp://testbed:testbed@rabbitmq:5672/"
+client_id: "ents-bench-01"
+hardware_version: "3.0.0"
+
+# Path to firmware flash commands definition
+flash_config_path: "/app/config/flash_commands.yaml"
+
+serial_ports:
+  stm32:
+    port: "/dev/ents-stm32"
+    baud_rate: 115200
+  esp32:
+    port: "/dev/ents-esp32"
+    baud_rate: 115200
+    upload_baud: 460800
+
+tool_vars:
+  openocd_cmd: "openocd"
+  tockloader_cmd: "tockloader"
+  esptool_cmd: "esptool"
+
+default_timeout_seconds: 5.0
+reconnect_initial_delay_seconds: 1.0
+reconnect_max_delay_seconds: 30.0
+heartbeat_interval_seconds: 10.0
+work_dir: "/tmp/ents-testbed-client"

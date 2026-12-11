@@ -1,0 +1,192 @@
+# Declarative flashing and serial monitoring profiles for ENTS firmware types.
+#
+# Commands are pulled from:
+# - ENTS-node-firmware STM32 (PlatformIO / platform-ststm32 + WioE5.json): OpenOCD ST-Link SWD
+# - ENTS-node-firmware ESP32 & ENTS-tock ESP32 (PlatformIO / platform-espressif32): esptool
+# - ENTS-tock kernel (jlab-sensing/tock boards/lora_e5_mini/Makefile): OpenOCD ST-Link SWD
+# - ENTS-tock apps (ENTS-tock/embedded/stm32 + libtock-c/Program.mk): tockloader via OpenOCD
+#
+# Placeholders available in command templates:
+#   {binary}              Path to the downloaded primary firmware artifact
+#   {extra_binary}        Path to the optional secondary artifact (e.g. LittleFS image)
+#   {program_target}      "{binary} {flash_offset}" when primary file is .bin, else "{binary}"
+#   {flash_offset}        Hex flash offset (job override or profile default_flash_offset)
+#   {extra_flash_offset}  Hex flash offset for extra_binary (profile extra_file_offset)
+#   {upload_port}         Device path configured for the profile's serial_target
+#   {monitor_port}        Serial port monitored for output (defaults to upload_port)
+#   {baud_rate}           Serial monitor baud rate
+#   {upload_baud}         Flasher upload baud rate
+#   {openocd_cmd}         OpenOCD executable configured by the client
+#   {tockloader_cmd}      Tockloader executable configured by the client
+#   {esptool_cmd}         Esptool executable configured by the client
+#   {openocd_scripts}     Optional OpenOCD scripts directory (when configured)
+
+firmware_types:
+  pio-stm32:
+    description: "ENTS-node-firmware STM32WLE5JC bare-metal firmware via PlatformIO/OpenOCD"
+    serial_target: stm32
+    baud_rate: 115200
+    open_serial_before_flash: true
+    default_flash_offset: "0x08000000"
+    supported_extensions: [".elf", ".hex", ".bin"]
+    flash_timeout_seconds: 120.0
+    commands:
+      - - "{openocd_cmd}"
+        - "-f"
+        - "interface/stlink.cfg"
+        - "-c"
+        - "transport select hla_swd"
+        - "-f"
+        - "target/stm32wlx.cfg"
+        - "-c"
+        - "program {program_target} verify reset; shutdown;"
+
+  pio-esp32:
+    description: "ENTS-node-firmware ESP32-C3 firmware via PlatformIO/esptool"
+    serial_target: esp32
+    baud_rate: 115200
+    upload_baud: 460800
+    open_serial_before_flash: false
+    default_flash_offset: "0x10000"
+    extra_file_offset: "0x350000"
+    supported_extensions: [".bin"]
+    flash_timeout_seconds: 120.0
+    commands:
+      - - "{esptool_cmd}"
+        - "--chip"
+        - "esp32c3"
+        - "--port"
+        - "{upload_port}"
+        - "--baud"
+        - "{upload_baud}"
+        - "--before"
+        - "default-reset"
+        - "--after"
+        - "hard-reset"
+        - "write-flash"
+        - "-z"
+        - "--flash-mode"
+        - "dio"
+        - "--flash-freq"
+        - "80m"
+        - "--flash-size"
+        - "detect"
+        - "{flash_offset}"
+        - "{binary}"
+    extra_file_commands:
+      - - "{esptool_cmd}"
+        - "--chip"
+        - "esp32c3"
+        - "--port"
+        - "{upload_port}"
+        - "--baud"
+        - "{upload_baud}"
+        - "--before"
+        - "default-reset"
+        - "--after"
+        - "hard-reset"
+        - "write-flash"
+        - "-z"
+        - "--flash-mode"
+        - "dio"
+        - "--flash-freq"
+        - "80m"
+        - "--flash-size"
+        - "detect"
+        - "{extra_flash_offset}"
+        - "{extra_binary}"
+
+  tock-kernel:
+    description: "ENTS-tock Rust kernel binary for lora_e5_mini (jlab-sensing/tock Makefile)"
+    serial_target: stm32
+    baud_rate: 115200
+    open_serial_before_flash: true
+    default_flash_offset: "0x08000000"
+    supported_extensions: [".bin"]
+    flash_timeout_seconds: 120.0
+    commands:
+      - - "{openocd_cmd}"
+        - "-f"
+        - "interface/stlink.cfg"
+        - "-c"
+        - "transport select hla_swd"
+        - "-f"
+        - "target/stm32wlx.cfg"
+        - "-c"
+        - "init; reset halt; program {binary} verify {flash_offset}; reset; shutdown"
+
+  tock-app:
+    description: "ENTS-tock STM32 userspace application (.tab) via tockloader"
+    serial_target: stm32
+    baud_rate: 115200
+    open_serial_before_flash: true
+    supported_extensions: [".tab"]
+    flash_timeout_seconds: 120.0
+    pre_commands:
+      - - "{tockloader_cmd}"
+        - "erase-apps"
+        - "--openocd"
+        - "--board"
+        - "stm32wle5jc"
+    commands:
+      - - "{tockloader_cmd}"
+        - "install"
+        - "--openocd"
+        - "--board"
+        - "stm32wle5jc"
+        - "{binary}"
+
+  tock-esp32:
+    description: "ENTS-tock ESP32-C3 co-processor firmware via PlatformIO/esptool"
+    serial_target: esp32
+    baud_rate: 115200
+    upload_baud: 460800
+    open_serial_before_flash: false
+    default_flash_offset: "0x10000"
+    extra_file_offset: "0x290000"
+    supported_extensions: [".bin"]
+    flash_timeout_seconds: 120.0
+    commands:
+      - - "{esptool_cmd}"
+        - "--chip"
+        - "esp32c3"
+        - "--port"
+        - "{upload_port}"
+        - "--baud"
+        - "{upload_baud}"
+        - "--before"
+        - "default-reset"
+        - "--after"
+        - "hard-reset"
+        - "write-flash"
+        - "-z"
+        - "--flash-mode"
+        - "dio"
+        - "--flash-freq"
+        - "80m"
+        - "--flash-size"
+        - "detect"
+        - "{flash_offset}"
+        - "{binary}"
+    extra_file_commands:
+      - - "{esptool_cmd}"
+        - "--chip"
+        - "esp32c3"
+        - "--port"
+        - "{upload_port}"
+        - "--baud"
+        - "{upload_baud}"
+        - "--before"
+        - "default-reset"
+        - "--after"
+        - "hard-reset"
+        - "write-flash"
+        - "-z"
+        - "--flash-mode"
+        - "dio"
+        - "--flash-freq"
+        - "80m"
+        - "--flash-size"
+        - "detect"
+        - "{extra_flash_offset}"
+        - "{extra_binary}"
