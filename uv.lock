@@ -23,15 +23,15 @@ wheels = [
 
 [[package]]
 name = "aio-pika"
-version = "10.2.3"
+version = "10.2.6"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiormq" },
     { name = "yarl" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/e2/e5/0306621c02feed03d73df7df6e453742aee71468200c5a3b764e3dccfc3e/aio_pika-10.2.3.tar.gz", hash = "sha256:217bb7c8a10a21c41bb86ba4bd2f4ff59540d6fa7b72cb4bf30e4038563df353", size = 101648, upload-time = "2026-11-08T19:00:44.846Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/9c/53/310d4cb3637e47aeae39dd49725191c00abdb721e1f8e80a167cbdf24689/aio_pika-10.2.6.tar.gz", hash = "sha256:eed58d0cb75e2e5c0915086fa8cad6e1f7402d9d57f6b018f903dab6bc1d4d86", size = 106395, upload-time = "2026-12-13T21:36:21.052Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4f/f2/0a7c530dc8d969824ffc1a7562e1bd33e8c561e09fde633108a4923c9613/aio_pika-10.2.3-py3-none-any.whl", hash = "sha256:7697e3d273e3a2a1b6bdaa96e5105650fb2543c78ba639aa6e9327430acea9d3", size = 61705, upload-time = "2026-11-08T19:00:43.505Z" },
+    { url = "https://files.pythonhosted.org/packages/7c/5b/bcc9c844f760e5477cf5bed805ea8f00448428f96a594c644e035475fdd3/aio_pika-10.2.6-py3-none-any.whl", hash = "sha256:195ff60e9c5ae69b2141db06d9958fb61d59029a7001d377160fe4f222a8d6a1", size = 62576, upload-time = "2026-12-13T21:36:19.501Z" },
 ]
 
 [[package]]
